@@ -7,7 +7,24 @@
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 <style>
   html,body{ margin:0; height:100%; background:#1a120b; overflow:hidden; }
-  model-viewer{ width:100%; height:100%; --poster-color: transparent; }
+
+  /* Nền camera thật */
+  #camera-feed{
+    position:fixed; inset:0;
+    width:100%; height:100%;
+    object-fit:cover;
+    z-index:0;
+    background:#000;
+  }
+
+  /* Bánh 3D nổi lên trên nền camera, nền trong suốt */
+  model-viewer{
+    position:fixed; inset:0;
+    width:100%; height:100%;
+    z-index:1;
+    --poster-color: transparent;
+    background-color: transparent;
+  }
 
   #title-bar{
     position:fixed; top:0; left:0; right:0;
@@ -18,31 +35,24 @@
   }
   #title-bar span{ display:block; font-family:Helvetica,Arial,sans-serif; font-size:11px; opacity:.8; letter-spacing:1px; }
 
-.hotspot{
+  .hotspot{
     background: rgba(20,12,8,.85);
     color: #fff;
-
     width: 44px;
     height: 44px;
     border-radius: 50%;
     border: 3px solid #fff;
     box-shadow: 0 4px 12px rgba(0,0,0,.5);
-
     font-size: 30px;
     font-weight: bold;
     line-height: 1;
-
     display: flex;
     align-items: center;
     justify-content: center;
-
     cursor: pointer;
     transition: transform .2s ease;
-}
-
-.hotspot:hover{
-    transform: scale(1.1);
-}
+  }
+  .hotspot:hover{ transform: scale(1.1); }
 
   #ingredient-panel{
     position:fixed; left:16px; right:16px;
@@ -61,8 +71,6 @@
   #ingredient-panel b{ color:#E8A883; }
   #ingredient-panel .close{ float:right; opacity:.6; margin-left:10px; cursor:pointer; }
 
-  #ar-btn{ display:none; }
-
   #fallback-msg{
     position:fixed; bottom:20px; left:16px; right:16px;
     background:rgba(20,12,8,.85); color:#fff; padding:12px 14px; border-radius:12px;
@@ -72,7 +80,7 @@
 
   #tap-overlay{
     position:fixed; inset:0; z-index:8;
-    background:rgba(0,0,0,.35);
+    background:rgba(0,0,0,.55);
     display:flex; align-items:center; justify-content:center;
   }
   .tap-box{
@@ -80,54 +88,55 @@
     padding:22px 26px; border-radius:16px;
     font-family:Helvetica,Arial,sans-serif; font-size:14px; text-align:center;
     box-shadow:0 8px 24px rgba(0,0,0,.4);
+    max-width: 280px;
   }
   .tap-icon{ font-size:28px; margin-bottom:8px; }
 </style>
 </head>
 <body>
 
+<video id="camera-feed" autoplay playsinline muted></video>
+
 <model-viewer id="mv"
   src="../models/donut.glb"
-  ar
-  ar-modes="webxr"
   camera-controls
   touch-action="pan-y"
   tone-mapping="neutral"
-  shadow-intensity="1"
-  xr-environment>
-
-  <button id="ar-btn" slot="ar-button">Xem trong không gian thực</button>
+  shadow-intensity="0.6"
+  disable-zoom
+  auto-rotate
+  auto-rotate-delay="0"
+  rotation-per-second="18deg">
   <button class="hotspot" slot="hotspot-0" data-position="0 0.2 0.35" data-normal="0 1 0" onclick="showIngredient('<b>Lớp phủ:</b> đường / glaze phủ ngoài bánh.')">+</button>
   <button class="hotspot" slot="hotspot-1" data-position="0 0 0" data-normal="0 1 0" onclick="showIngredient('<b>Nhân bánh:</b> mô tả nhân bên trong (sửa lại theo công thức thật).')">+</button>
-
-  <!-- Các phần tử dưới đây PHẢI nằm trong <model-viewer> để hiển thị được
-       trong lớp phủ AR (WebXR DOM overlay) khi camera thật đang bật -->
-
-  <div id="tap-overlay">
-    <div class="tap-box">
-      <div class="tap-icon">＋</div>
-      Chạm để xem trong không gian thực
-    </div>
-  </div>
-
-  <div id="title-bar">
-    Bánh Donut
-    <span>Donut</span>
-  </div>
-
-  <div id="ingredient-panel">
-    <span class="close" onclick="document.getElementById('ingredient-panel').style.display='none'">✕</span>
-    <span id="ingredient-text"></span>
-  </div>
-
-  <div id="fallback-msg">Máy này chưa hỗ trợ AR trong trình duyệt — bạn vẫn có thể xoay bánh bằng tay ở trên.</div>
-
 </model-viewer>
+
+<div id="title-bar">
+  Bánh Donut
+  <span>Donut</span>
+</div>
+
+<div id="ingredient-panel">
+  <span class="close" onclick="document.getElementById('ingredient-panel').style.display='none'">✕</span>
+  <span id="ingredient-text"></span>
+</div>
+
+<div id="fallback-msg">Không mở được camera trên máy này — bạn vẫn có thể xoay bánh bằng tay ở trên.</div>
+
+<div id="tap-overlay">
+  <div class="tap-box">
+    <div class="tap-icon">＋</div>
+    Chạm để mở camera và xem bánh
+  </div>
+</div>
 
 <script>
   const mv = document.getElementById('mv');
   const panel = document.getElementById('ingredient-panel');
   const text = document.getElementById('ingredient-text');
+  const video = document.getElementById('camera-feed');
+  const tapOverlay = document.getElementById('tap-overlay');
+  const fallbackMsg = document.getElementById('fallback-msg');
 
   function showIngredient(html){
     text.innerHTML = html;
@@ -135,21 +144,25 @@
   }
   window.showIngredient = showIngredient;
 
-  // Chờ đúng 1 chạm tay thật của khách rồi mới bật AR
-  // (bắt buộc phải vậy vì trình duyệt chặn tự động xin quyền camera nếu không có thao tác tay thật)
-  const tapOverlay = document.getElementById('tap-overlay');
-  tapOverlay.addEventListener('click', () => {
+  tapOverlay.addEventListener('click', async () => {
     tapOverlay.style.display = 'none';
-    mv.activateAR().catch(() => {
-      document.getElementById('fallback-msg').style.display = 'block';
-    });
-  }, { once: true });
+    mv.removeAttribute('auto-rotate');
 
-  setTimeout(() => {
-    if (!mv.canActivateAR) {
-      document.getElementById('fallback-msg').style.display = 'block';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      fallbackMsg.style.display = 'block';
+      return;
     }
-  }, 4000);
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      video.srcObject = stream;
+    } catch (err) {
+      fallbackMsg.style.display = 'block';
+    }
+  }, { once: true });
 </script>
 
 </body>
