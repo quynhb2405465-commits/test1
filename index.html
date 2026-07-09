@@ -2,167 +2,251 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Bánh Donut — AR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AR Donut — Khám phá thành phần</title>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 <style>
-  html,body{ margin:0; height:100%; background:#1a120b; overflow:hidden; }
-
-  /* Nền camera thật */
-  #camera-feed{
-    position:fixed; inset:0;
-    width:100%; height:100%;
-    object-fit:cover;
-    z-index:0;
-    background:#000;
+  :root{
+    --glaze-pink:   #E88DA0;
+    --choc:         #4A2C1E;
+    --caramel:      #C87F3A;
+    --cream:        #FBF1E4;
+    --sprinkle-mint:#7FB89A;
+    --ink:          #2A1B12;
   }
 
-  /* Bánh 3D nổi lên trên nền camera, nền trong suốt */
-  model-viewer{
-    position:fixed; inset:0;
-    width:100%; height:100%;
-    z-index:1;
-    --poster-color: transparent;
-    background-color: transparent;
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--choc);
+    font-family: 'Georgia', 'Times New Roman', serif;
+    color:var(--ink);
+    overflow:hidden;
   }
 
-  #title-bar{
+  .topbar{
     position:fixed; top:0; left:0; right:0;
-    padding:14px 16px calc(14px + env(safe-area-inset-top));
-    background:linear-gradient(180deg, rgba(0,0,0,.55), transparent);
-    color:#fff; font-family:Georgia,serif; font-size:17px;
-    z-index:5; pointer-events:none;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px;
+    background:linear-gradient(to bottom, rgba(42,27,18,0.85), rgba(42,27,18,0));
+    z-index:20;
+    pointer-events:none;
   }
-  #title-bar span{ display:block; font-family:Helvetica,Arial,sans-serif; font-size:11px; opacity:.8; letter-spacing:1px; }
+  .topbar h1{
+    font-size:17px; letter-spacing:0.04em; color:var(--cream);
+    margin:0; font-weight:600;
+    text-transform:uppercase;
+  }
+  .topbar .eyebrow{
+    font-size:11px; color:var(--glaze-pink);
+    letter-spacing:0.12em; text-transform:uppercase;
+    display:block; margin-bottom:2px;
+  }
 
+  model-viewer{
+    width:100%; height:100%;
+    --poster-color: transparent;
+    background: radial-gradient(circle at 50% 40%, #6b3e28 0%, #3a2115 70%, #241209 100%);
+  }
+
+  /* hotspot "+" marker */
   .hotspot{
-    background: rgba(20,12,8,.85);
-    color: #fff;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: 3px solid #fff;
-    box-shadow: 0 4px 12px rgba(0,0,0,.5);
-    font-size: 30px;
-    font-weight: bold;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: transform .2s ease;
+    width:34px; height:34px;
+    border-radius:50%;
+    background:var(--glaze-pink);
+    border:2px solid var(--cream);
+    box-shadow:0 2px 10px rgba(0,0,0,0.4);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    position:relative;
+    transform:translate(-50%,-50%);
   }
-  .hotspot:hover{ transform: scale(1.1); }
+  .hotspot::before{
+    content:'+';
+    color:var(--cream);
+    font-size:20px;
+    font-weight:700;
+    line-height:1;
+  }
+  .hotspot.active{
+    background:var(--sprinkle-mint);
+  }
+  .hotspot-pulse{
+    position:absolute; inset:-6px;
+    border-radius:50%;
+    border:2px solid var(--glaze-pink);
+    animation: pulse 1.8s ease-out infinite;
+  }
+  @keyframes pulse{
+    0%{ transform:scale(0.9); opacity:0.9; }
+    100%{ transform:scale(1.8); opacity:0; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    .hotspot-pulse{ animation:none; display:none; }
+  }
 
-  #ingredient-panel{
-    position:fixed; left:16px; right:16px;
-    bottom:calc(20px + env(safe-area-inset-bottom));
-    background:rgba(20,12,8,.9);
+  /* ingredient panel */
+  .panel{
+    position:fixed;
+    left:0; right:0; bottom:0;
+    background:var(--cream);
+    border-radius:22px 22px 0 0;
+    padding:22px 22px 28px;
+    transform:translateY(105%);
+    transition:transform 0.36s cubic-bezier(.25,.9,.35,1);
+    z-index:30;
+    box-shadow:0 -8px 30px rgba(0,0,0,0.35);
+    max-height:46%;
+    overflow-y:auto;
+  }
+  .panel.open{ transform:translateY(0); }
+
+  .panel .tag{
+    display:inline-block;
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
     color:#fff;
-    border-radius:14px;
-    padding:14px 16px;
-    font-family:Helvetica,Arial,sans-serif;
-    font-size:13px;
-    line-height:1.5;
-    display:none;
-    z-index:6;
-    backdrop-filter: blur(4px);
+    background:var(--caramel);
+    padding:3px 10px;
+    border-radius:999px;
+    margin-bottom:10px;
   }
-  #ingredient-panel b{ color:#E8A883; }
-  #ingredient-panel .close{ float:right; opacity:.6; margin-left:10px; cursor:pointer; }
-
-  #fallback-msg{
-    position:fixed; bottom:20px; left:16px; right:16px;
-    background:rgba(20,12,8,.85); color:#fff; padding:12px 14px; border-radius:12px;
-    font-family:Helvetica,Arial,sans-serif; font-size:12px; text-align:center;
-    display:none; z-index:6;
+  .panel h2{
+    margin:0 0 8px;
+    font-size:22px;
+    color:var(--choc);
   }
-
-  #tap-overlay{
-    position:fixed; inset:0; z-index:8;
-    background:rgba(0,0,0,.55);
+  .panel p{
+    margin:0;
+    font-size:14.5px;
+    line-height:1.55;
+    color:#4a3527;
+  }
+  .panel .close{
+    position:absolute; top:14px; right:16px;
+    width:30px; height:30px;
+    border-radius:50%;
+    border:none;
+    background:var(--choc);
+    color:var(--cream);
+    font-size:16px;
+    cursor:pointer;
     display:flex; align-items:center; justify-content:center;
   }
-  .tap-box{
-    background:rgba(20,12,8,.9); color:#fff;
-    padding:22px 26px; border-radius:16px;
-    font-family:Helvetica,Arial,sans-serif; font-size:14px; text-align:center;
-    box-shadow:0 8px 24px rgba(0,0,0,.4);
-    max-width: 280px;
+
+  .hint{
+    position:fixed;
+    bottom:22px; left:50%;
+    transform:translateX(-50%);
+    color:var(--cream);
+    font-size:12.5px;
+    letter-spacing:0.03em;
+    background:rgba(42,27,18,0.55);
+    padding:8px 16px;
+    border-radius:999px;
+    z-index:15;
+    pointer-events:none;
+    transition:opacity 0.4s;
   }
-  .tap-icon{ font-size:28px; margin-bottom:8px; }
+  .hint.hide{ opacity:0; }
 </style>
 </head>
 <body>
 
-<video id="camera-feed" autoplay playsinline muted></video>
-
-<model-viewer id="mv"
-  src="donut.glb"
-  camera-controls
-  touch-action="pan-y"
-  tone-mapping="neutral"
-  shadow-intensity="0.6"
-  disable-zoom
-  auto-rotate
-  auto-rotate-delay="0"
-  rotation-per-second="18deg">
-  <button class="hotspot" slot="hotspot-0" data-position="0 0.2 0.35" data-normal="0 1 0" onclick="showIngredient('<b>Lớp phủ:</b> đường / glaze phủ ngoài bánh.')">+</button>
-  <button class="hotspot" slot="hotspot-1" data-position="0 0 0" data-normal="0 1 0" onclick="showIngredient('<b>Nhân bánh:</b> mô tả nhân bên trong (sửa lại theo công thức thật).')">+</button>
-</model-viewer>
-
-<div id="title-bar">
-  Bánh Donut
-  <span>Donut</span>
-</div>
-
-<div id="ingredient-panel">
-  <span class="close" onclick="document.getElementById('ingredient-panel').style.display='none'">✕</span>
-  <span id="ingredient-text"></span>
-</div>
-
-<div id="fallback-msg">Không mở được camera trên máy này — bạn vẫn có thể xoay bánh bằng tay ở trên.</div>
-
-<div id="tap-overlay">
-  <div class="tap-box">
-    <div class="tap-icon">＋</div>
-    Chạm để mở camera và xem bánh
+<div class="topbar">
+  <div>
+    <span class="eyebrow">AR Trải nghiệm</span>
+    <h1>Donut Thành Phần</h1>
   </div>
 </div>
 
+<model-viewer
+  id="donut"
+  src="donut.glb"
+  alt="Mô hình 3D bánh donut"
+  ar
+  ar-modes="webxr scene-viewer quick-look"
+  camera-controls
+  touch-action="pan-y"
+  shadow-intensity="1"
+  exposure="1.1"
+  auto-rotate
+  rotation-per-second="14deg"
+  camera-orbit="0deg 75deg 105%"
+  min-camera-orbit="auto auto 60%"
+  max-camera-orbit="auto auto 160%"
+>
+  <!-- Hotspot 1: lớp phủ / kem -->
+  <button slot="hotspot-glaze" class="hotspot" data-name="glaze"
+          data-position="0 0.45 0.55" data-normal="0 1 0.3">
+    <span class="hotspot-pulse"></span>
+  </button>
+
+  <!-- Hotspot 2: vỏ bánh -->
+  <button slot="hotspot-dough" class="hotspot" data-name="dough"
+          data-position="0.5 0.05 0.05" data-normal="1 0.2 0">
+    <span class="hotspot-pulse"></span>
+  </button>
+
+  <!-- Hotspot 3: hạt rắc / trang trí -->
+  <button slot="hotspot-sprinkle" class="hotspot" data-name="sprinkle"
+          data-position="-0.3 0.42 0.35" data-normal="-0.5 1 0.2">
+    <span class="hotspot-pulse"></span>
+  </button>
+</model-viewer>
+
+<div class="hint" id="hint">Chạm vào dấu + để xem thành phần</div>
+
+<div class="panel" id="panel">
+  <button class="close" id="closeBtn" aria-label="Đóng">✕</button>
+  <span class="tag" id="panelTag">Thành phần</span>
+  <h2 id="panelTitle"></h2>
+  <p id="panelDesc"></p>
+</div>
+
 <script>
-  const mv = document.getElementById('mv');
-  const panel = document.getElementById('ingredient-panel');
-  const text = document.getElementById('ingredient-text');
-  const video = document.getElementById('camera-feed');
-  const tapOverlay = document.getElementById('tap-overlay');
-  const fallbackMsg = document.getElementById('fallback-msg');
+  const data = {
+    glaze: {
+      title: "Lớp phủ đường (Glaze)",
+      desc: "Hỗn hợp đường bột, sữa và bơ được nấu chảy rồi phủ lên mặt bánh khi còn ấm, tạo lớp bóng ngọt đặc trưng."
+    },
+    dough: {
+      title: "Vỏ bánh (Dough)",
+      desc: "Bột mì, men nở, trứng, bơ và sữa được nhồi và ủ để lên men, tạo kết cấu mềm xốp bên trong."
+    },
+    sprinkle: {
+      title: "Hạt rắc trang trí (Sprinkles)",
+      desc: "Các hạt đường màu nhỏ rắc lên lớp glaze còn ướt, tạo điểm nhấn màu sắc và độ giòn nhẹ."
+    }
+  };
 
-  function showIngredient(html){
-    text.innerHTML = html;
-    panel.style.display = 'block';
+  const panel = document.getElementById('panel');
+  const panelTitle = document.getElementById('panelTitle');
+  const panelDesc = document.getElementById('panelDesc');
+  const hint = document.getElementById('hint');
+  const hotspots = document.querySelectorAll('.hotspot');
+
+  function openPanel(key){
+    const item = data[key];
+    if(!item) return;
+    panelTitle.textContent = item.title;
+    panelDesc.textContent = item.desc;
+    panel.classList.add('open');
+    hint.classList.add('hide');
+    hotspots.forEach(h => h.classList.remove('active'));
+    document.querySelector('.hotspot[data-name="'+key+'"]').classList.add('active');
   }
-  window.showIngredient = showIngredient;
 
-  tapOverlay.addEventListener('click', async () => {
-    tapOverlay.style.display = 'none';
-    mv.removeAttribute('auto-rotate');
+  hotspots.forEach(h => {
+    h.addEventListener('click', () => openPanel(h.dataset.name));
+  });
 
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      fallbackMsg.style.display = 'block';
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false
-      });
-      video.srcObject = stream;
-    } catch (err) {
-      fallbackMsg.style.display = 'block';
-    }
-  }, { once: true });
+  document.getElementById('closeBtn').addEventListener('click', () => {
+    panel.classList.remove('open');
+    hotspots.forEach(h => h.classList.remove('active'));
+  });
 </script>
 
 </body>
